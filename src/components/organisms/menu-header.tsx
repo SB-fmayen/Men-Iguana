@@ -102,14 +102,14 @@ export function MenuHeader() {
   }, [categoriesSource]);
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-black backdrop-blur-xl border-b border-gray-800 shadow-lg">
-      <div className="container flex h-auto max-w-screen-2xl items-center justify-center px-4 gap-6">
+    <header className="sticky top-0 z-50 w-full min-w-0 overflow-x-clip bg-black backdrop-blur-xl border-b border-gray-800 shadow-lg">
+      <div className="container flex h-auto w-full max-w-screen-2xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 md:flex-nowrap md:justify-center md:gap-6 md:px-4">
         {/* Logo */}
         <a href="/" className="flex items-center gap-2 group flex-shrink-0">
           <img 
             src="/iconoIguana.png" 
             alt="La Iguana Logo" 
-            className="h-32 w-32 object-contain group-hover:scale-105 transition-transform"
+            className="h-16 w-16 shrink-0 object-contain transition-transform group-hover:scale-105 md:h-32 md:w-32"
           />
           <div>
             
@@ -148,8 +148,8 @@ export function MenuHeader() {
         </div>
 
         {/* Mobile Search and Menu */}
-        <div className="flex items-center gap-2 md:hidden flex-1">
-          <form onSubmit={handleSearch} className="flex-1">
+        <div className="order-last w-full min-w-0 basis-full md:hidden">
+          <form onSubmit={handleSearch} className="w-full min-w-0">
             <div className="relative">
               <input
                 type="text"
@@ -168,13 +168,13 @@ export function MenuHeader() {
           </form>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2 md:gap-2">
           <label className="sr-only" htmlFor="agency-selector">Agencia</label>
           <select
             id="agency-selector"
             value={agencyId}
             onChange={(event) => setAgencyId(event.target.value as typeof agencyId)}
-            className="max-w-32 rounded-md border border-gray-600 bg-gray-900 px-2 py-2 text-xs font-semibold text-white sm:max-w-none sm:text-sm"
+            className="max-w-28 rounded-md border border-gray-600 bg-gray-900 px-2 py-2 text-xs font-semibold text-white sm:max-w-32 sm:text-sm md:max-w-none"
             aria-label={`Agencia activa: ${agency.name}`}
           >
             <option value={AGENCIES.amatitlan.id}>Amatitlán</option>

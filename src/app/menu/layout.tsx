@@ -7,9 +7,9 @@ export default function MenuLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen min-h-dvh flex flex-col bg-black">
+    <div className="min-h-screen min-h-dvh flex w-full min-w-0 flex-col overflow-x-clip bg-black">
       <MenuHeader />
-      <div className="flex-1 bg-background">
+      <div className="min-w-0 flex-1 bg-background">
         {children}
       </div>
       <Footer />
