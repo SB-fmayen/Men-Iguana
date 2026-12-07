@@ -2,6 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
+.christmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-garland {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, #b91c1c 0 18%, #15803d 18% 36%, #facc15 36% 42%, #b91c1c 42% 60%, #15803d 60% 78%, #facc15 78% 84%, #b91c1c 84%);
+  opacity: 0.72;
+  box-shadow: 0 2px 12px rgb(22 101 52 / 22%);
+}
+
+.christmas-snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #fff 0 38%, #e0f2fe 70%, #bae6fd 100%);
+  box-shadow: 0 0 7px rgb(255 255 255 / 85%);
+  animation: christmas-fall linear infinite;
+  will-change: transform;
+}
+
+@keyframes christmas-fall {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--snow-drift), 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(0, 105vh, 0) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snowflake { animation: none; display: none; }
+}
+
 @layer base {
   :root {
     --background: 0 0% 100%;

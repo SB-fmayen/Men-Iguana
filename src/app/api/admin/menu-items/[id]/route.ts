@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function PATCH(
@@ -48,7 +47,8 @@ export async function PATCH(
       updateData.isActive = body.isActive;
     }
 
-    await adminDb.collection('menu_items').doc(id).update(updateData);
+    const { menuItems } = await getAdminAgencyCollections();
+    await menuItems.doc(id).set(updateData, { merge: true });
 
     return NextResponse.json({ ok: true, id });
   } catch (error) {
@@ -68,7 +68,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    const itemRef = adminDb.collection('menu_items').doc(id);
+    const { menuItems, deletedMenuItems } = await getAdminAgencyCollections();
+    const itemRef = menuItems.doc(id);
     const itemSnapshot = await itemRef.get();
 
     if (!itemSnapshot.exists) {
@@ -84,7 +85,7 @@ export async function DELETE(
       );
     }
 
-    await adminDb.collection('deleted_menu_items').doc(id).set({
+    await deletedMenuItems.doc(id).set({
       ...itemData,
       originalId: id,
       deletedBy: session.uid,

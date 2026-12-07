@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useAgency } from '@/components/agency/agency-context';
 
 export interface CartItem {
   id: string;
@@ -25,26 +26,36 @@ const CartContext = createContext<CartContextValue | null>(null);
 const CART_STORAGE_KEY = 'menu-iguana-cart';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { agencyId } = useAgency();
   const [items, setItems] = useState<CartItem[]>([]);
+  const [hydratedStorageKey, setHydratedStorageKey] = useState<string | null>(null);
+  const storageKey = `${CART_STORAGE_KEY}-${agencyId}`;
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(CART_STORAGE_KEY);
+    setHydratedStorageKey(null);
+    const stored = window.localStorage.getItem(storageKey);
     if (!stored) {
+      setItems([]);
+      setHydratedStorageKey(storageKey);
       return;
     }
     try {
       const parsed = JSON.parse(stored) as CartItem[];
       if (Array.isArray(parsed)) {
         setItems(parsed);
+      } else {
+        setItems([]);
       }
     } catch {
-      window.localStorage.removeItem(CART_STORAGE_KEY);
+      window.localStorage.removeItem(storageKey);
+      setItems([]);
     }
-  }, []);
+    setHydratedStorageKey(storageKey);
+  }, [storageKey]);
 
   useEffect(() => {
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    if (hydratedStorageKey === storageKey) window.localStorage.setItem(storageKey, JSON.stringify(items));
+  }, [items, storageKey, hydratedStorageKey]);
 
   const addItem = useCallback((item: Omit<CartItem, 'quantity'>) => {
     setItems((prev) => {

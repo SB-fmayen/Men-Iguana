@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 import { isParentMenuSlug } from '@/lib/subcategory-routing';
 
 export async function PATCH(
@@ -26,7 +25,8 @@ export async function PATCH(
       return NextResponse.json({ error: 'El título es requerido' }, { status: 400 });
     }
 
-    await adminDb.collection('parent_menu_titles').doc(slug).set({
+    const { parentMenuTitles } = await getAdminAgencyCollections();
+    await parentMenuTitles.doc(slug).set({
       title,
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: session.uid,

@@ -84,5 +84,12 @@ service cloud.firestore {
       allow update: if isExistingAdmin();
       allow delete: if isExistingAdmin();
     }
+
+    // Cada agencia publica su catálogo en rutas propias para mantener separados
+    // los datos que consume cada menú público.
+    match /agencies/{agencyId}/{collectionName}/{documentId} {
+      allow get, list: if collectionName in ['categories', 'menu_items'];
+      allow create, update, delete: if false;
+    }
   }
 }

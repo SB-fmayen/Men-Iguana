@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 import { runScheduledPaperBinCleanupIfDue } from '@/lib/paper-bin';
 
 export async function GET() {
@@ -10,10 +9,12 @@ export async function GET() {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    const scheduledExecution = await runScheduledPaperBinCleanupIfDue(session.uid);
+    const { agencyId, deletedMenuItems } = await getAdminAgencyCollections();
+    const scheduledExecution = agencyId === 'amatitlan'
+      ? await runScheduledPaperBinCleanupIfDue(session.uid)
+      : null;
 
-    const snapshot = await adminDb
-      .collection('deleted_menu_items')
+    const snapshot = await deletedMenuItems
       .orderBy('deletedAt', 'desc')
       .get();
 

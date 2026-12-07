@@ -1,10 +1,13 @@
 'use client';
 
 import { MessageCircle } from 'lucide-react';
-import { WHATSAPP_NUMBER } from '@/lib/whatsapp';
+import { useAgency } from '@/components/agency/agency-context';
 
 export function WhatsappButton() {
-  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}`;
+  const { agency } = useAgency();
+  const whatsappNumber = agency.whatsapp;
+  if (!whatsappNumber) return null;
+  const whatsappUrl = `https://wa.me/${whatsappNumber}`;
 
   return (
     <a

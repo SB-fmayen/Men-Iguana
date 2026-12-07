@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentAdminSession, getAdminConfig } from '@/lib/admin-auth';
+import { SUPER_ADMIN_EMAIL } from '@/lib/admin-constants';
 
 export async function GET() {
   try {
@@ -8,7 +9,7 @@ export async function GET() {
     return NextResponse.json({
       hasAdmin: !!config,
       isAuthenticated: !!session,
-      isOwner: !!session,
+      isOwner: !!session && config?.ownerUid === session.uid && config.ownerEmail?.trim().toLowerCase() === SUPER_ADMIN_EMAIL,
       ready: true,
     });
   } catch (error) {

@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react';
 import { MenuItemCard } from '@/components/molecules/menu-item-card';
-import { menuData } from '@/lib/menu-data';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft } from 'lucide-react';
@@ -12,6 +11,8 @@ import { ScrollReveal } from '@/components/atoms/scroll-reveal';
 import { useFirestore } from '@/firebase';
 import { useMenuCollections } from '@/hooks/use-menu-collections';
 import { getPublicCategoryWithItemsByName } from '@/repositories/menu-repository';
+import { useAgency } from '@/components/agency/agency-context';
+import { getAgencyMenuData } from '@/lib/agencies';
 import {
   PARENT_MENU_CONFIG,
   getParentSlugsFromCategory,
@@ -25,12 +26,13 @@ export default function CategoryPage() {
   const categoryName = decodeURIComponent(params.category as string);
   const firestore = useFirestore();
   const { categories, items } = useMenuCollections(firestore);
+  const { agencyId } = useAgency();
 
   const categoryFromFirestore = useMemo(() => {
     return getPublicCategoryWithItemsByName(categories, items, categoryName);
   }, [categories, items, categoryName]);
 
-  const category = categoryFromFirestore ?? menuData.find((cat) => cat.name === categoryName);
+  const category = categoryFromFirestore ?? getAgencyMenuData(agencyId).find((cat) => cat.name === categoryName);
 
   const requestedParent = searchParams.get('parent');
   const requestedParentConfig =

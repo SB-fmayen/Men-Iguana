@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { PageTransition } from '@/components/atoms/page-transition';
 import { ScrollReveal } from '@/components/atoms/scroll-reveal';
 import { useFirestore } from '@/firebase';
-import { menuData } from '@/lib/menu-data';
 import { buildParentSubcategoryCards } from '@/lib/parent-subcategories';
 import { useMenuCollections } from '@/hooks/use-menu-collections';
 import { buildCategoriesWithItemCount } from '@/repositories/menu-repository';
@@ -15,10 +14,13 @@ import {
   type ParentMenuSlug,
   PARENT_MENU_CONFIG,
 } from '@/lib/subcategory-routing';
+import { useAgency } from '@/components/agency/agency-context';
+import { getAgencyMenuData } from '@/lib/agencies';
 
 export function ParentSubcategoriesPage({ parentSlug }: { parentSlug: ParentMenuSlug }) {
   const firestore = useFirestore();
   const { categories, items } = useMenuCollections(firestore);
+  const { agencyId } = useAgency();
 
   const categoriesFromFirestore = useMemo(() => {
     const categoriesWithCounts = buildCategoriesWithItemCount(categories, items, {
@@ -33,9 +35,7 @@ export function ParentSubcategoriesPage({ parentSlug }: { parentSlug: ParentMenu
     return categoriesWithCounts;
   }, [categories, items]);
 
-  const categoriesToRender =
-    categoriesFromFirestore ??
-    menuData.map((category) => ({
+  const categoriesToRender = categoriesFromFirestore ?? getAgencyMenuData(agencyId).map((category) => ({
       id: category.name,
       name: category.name,
       parentCategory: category.parentCategory,
