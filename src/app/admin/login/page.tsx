@@ -106,8 +106,8 @@ function AdminLoginContent() {
           <>
             <p className="text-sm text-muted-foreground">
               {status?.hasAdmin
-                ? 'Este panel está bloqueado para un único administrador.'
-                : 'No existe administrador aún. La primera cuenta de Google que inicie sesión quedará registrada como admin único.'}
+                ? 'Panel de administración. El superadministrador es siriacofajardo55@gmail.com.'
+                : 'El acceso inicial al panel está reservado para siriacofajardo55@gmail.com.'}
             </p>
 
             {errorMessage ? <p className="text-sm text-destructive">{errorMessage}</p> : null}

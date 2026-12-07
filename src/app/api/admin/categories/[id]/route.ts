@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function PATCH(
@@ -61,8 +60,9 @@ export async function PATCH(
       updateData.parentCategory = body.parentCategory.trim() || null;
     }
 
-    const categoryRef = adminDb.collection('categories').doc(categoryId);
-    await categoryRef.update(updateData);
+    const { categories } = await getAdminAgencyCollections();
+    const categoryRef = categories.doc(categoryId);
+    await categoryRef.set(updateData, { merge: true });
 
     return NextResponse.json({
       ok: true,
@@ -89,7 +89,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    const categoryRef = adminDb.collection('categories').doc(categoryId);
+    const { categories, menuItems } = await getAdminAgencyCollections();
+    const categoryRef = categories.doc(categoryId);
     const categorySnapshot = await categoryRef.get();
 
     if (!categorySnapshot.exists) {
@@ -105,8 +106,7 @@ export async function DELETE(
     }
 
     // Check there are no items in this category
-    const itemsSnapshot = await adminDb
-      .collection('menu_items')
+    const itemsSnapshot = await menuItems
       .where('categoryId', '==', categoryId)
       .limit(1)
       .get();

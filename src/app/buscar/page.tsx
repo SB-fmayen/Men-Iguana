@@ -3,7 +3,6 @@
 import { MenuHeader } from '@/components/organisms/menu-header';
 import { Footer } from '@/components/organisms/footer';
 import { MenuItemCard } from '@/components/molecules/menu-item-card';
-import { menuData } from '@/lib/menu-data';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ChevronLeft, Search } from 'lucide-react';
@@ -12,25 +11,28 @@ import { Suspense, useMemo } from 'react';
 import { useFirestore } from '@/firebase';
 import { useMenuCollections } from '@/hooks/use-menu-collections';
 import { buildSearchDataSource } from '@/repositories/menu-repository';
+import { useAgency } from '@/components/agency/agency-context';
+import { getAgencyMenuData } from '@/lib/agencies';
 
 function SearchResults() {
   const searchParams = useSearchParams();
   const searchText = searchParams.get('q') || '';
   const firestore = useFirestore();
   const { categories, items } = useMenuCollections(firestore);
+  const { agencyId } = useAgency();
 
   const dataSource = useMemo(() => {
     const firestoreDataSource = buildSearchDataSource(categories, items);
 
     if (firestoreDataSource.length === 0) {
-      return menuData.map((category) => ({
+      return getAgencyMenuData(agencyId).map((category) => ({
         category: category.name,
         items: category.items,
       }));
     }
 
     return firestoreDataSource;
-  }, [categories, items]);
+  }, [categories, items, agencyId]);
 
   // Buscar en todos los productos de todas las categorías
   const searchResults = dataSource

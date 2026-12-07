@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request: NextRequest) {
@@ -19,7 +18,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Get all existing categories to calculate order
-    const categoriesSnapshot = await adminDb.collection('categories').get();
+    const { categories } = await getAdminAgencyCollections();
+    const categoriesSnapshot = await categories.get();
     const maxOrder = categoriesSnapshot.docs.reduce((max, doc) => {
       return Math.max(max, (doc.data().order ?? 0) as number);
     }, -1);
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       newCategoryData.subcategory = subcategory.trim();
     }
 
-    const docRef = await adminDb.collection('categories').add(newCategoryData);
+    const docRef = await categories.add(newCategoryData);
 
     return NextResponse.json({
       ok: true,

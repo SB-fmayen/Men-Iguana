@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 
 export async function POST(
   request: NextRequest,
@@ -14,7 +13,8 @@ export async function POST(
     }
 
     const { id } = await params;
-    const deletedRef = adminDb.collection('deleted_menu_items').doc(id);
+    const { deletedMenuItems, menuItems } = await getAdminAgencyCollections();
+    const deletedRef = deletedMenuItems.doc(id);
     const deletedSnapshot = await deletedRef.get();
 
     if (!deletedSnapshot.exists) {
@@ -26,7 +26,7 @@ export async function POST(
 
     const { deletedAt, deletedBy, originalId: _originalId, ...restoredData } = deletedData;
 
-    await adminDb.collection('menu_items').doc(originalId).set({
+    await menuItems.doc(originalId).set({
       ...restoredData,
       updatedAt: FieldValue.serverTimestamp(),
     });

@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { DecodedIdToken } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
-import { ADMIN_SESSION_COOKIE, ADMIN_SESSION_MAX_AGE } from '@/lib/admin-constants';
+import { ADMIN_SESSION_COOKIE, ADMIN_SESSION_MAX_AGE, SUPER_ADMIN_EMAIL } from '@/lib/admin-constants';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 
 interface AdminConfig {
@@ -48,8 +48,43 @@ export async function getAdminConfig() {
   return snapshot.data() as AdminConfig;
 }
 
+export async function isSuperAdminUid(uid: string) {
+  const config = await getAdminConfig();
+  return !!config && config.ownerUid === uid && config.ownerEmail?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+}
+
+export async function getAdminAgencyId(): Promise<'amatitlan' | 'san-vicente-pacaya'> {
+  const session = await getCurrentAdminSession();
+  if (!session) throw new Error('No autorizado');
+
+  const config = await getAdminConfig();
+  if (!config || config.ownerEmail?.trim().toLowerCase() !== SUPER_ADMIN_EMAIL) {
+    throw new Error('No autorizado');
+  }
+
+  const cookieStore = await cookies();
+  const requestedAgency = cookieStore.get('menu_iguana_agency')?.value;
+  const isSuperAdmin = config.ownerUid === session.uid;
+
+  if (isSuperAdmin && requestedAgency === 'san-vicente-pacaya') return 'san-vicente-pacaya';
+  return 'amatitlan';
+}
+
+export async function getAdminAgencyCollections() {
+  const agencyId = await getAdminAgencyId();
+  const root = agencyId === 'amatitlan' ? '' : `agencies/${agencyId}/`;
+  return {
+    agencyId,
+    categories: adminDb.collection(`${root}categories`),
+    menuItems: adminDb.collection(`${root}menu_items`),
+    deletedMenuItems: adminDb.collection(`${root}deleted_menu_items`),
+    parentMenuTitles: adminDb.collection(`${root}parent_menu_titles`),
+  };
+}
+
 export async function ensureSingleAdmin(uid: string, email: string) {
   const docRef = adminDb.collection('system').doc('admin');
+  const normalizedEmail = email.trim().toLowerCase();
   let allowed = false;
   let created = false;
 
@@ -57,9 +92,10 @@ export async function ensureSingleAdmin(uid: string, email: string) {
     const snapshot = await transaction.get(docRef);
 
     if (!snapshot.exists) {
+      if (normalizedEmail !== SUPER_ADMIN_EMAIL) return;
       transaction.set(docRef, {
         ownerUid: uid,
-        ownerEmail: email,
+        ownerEmail: SUPER_ADMIN_EMAIL,
         additionalAdminUids: [],
         additionalAdminEmails: [],
         createdAt: FieldValue.serverTimestamp(),
@@ -72,18 +108,45 @@ export async function ensureSingleAdmin(uid: string, email: string) {
 
     const data = snapshot.data() as AdminConfig;
     const additionalUids = data.additionalAdminUids ?? [];
+    const additionalEmails = data.additionalAdminEmails ?? [];
+
+    if (normalizedEmail === SUPER_ADMIN_EMAIL) {
+      allowed = true;
+      if (data.ownerUid !== uid || data.ownerEmail?.trim().toLowerCase() !== SUPER_ADMIN_EMAIL) {
+        const nextAdditionalUids = [...additionalUids];
+        const nextAdditionalEmails = [...additionalEmails];
+        if (data.ownerUid && data.ownerUid !== uid && !nextAdditionalUids.includes(data.ownerUid)) {
+          nextAdditionalUids.push(data.ownerUid);
+          nextAdditionalEmails.push(data.ownerEmail ?? '');
+        }
+        const newOwnerIndex = nextAdditionalUids.indexOf(uid);
+        if (newOwnerIndex !== -1) {
+          nextAdditionalUids.splice(newOwnerIndex, 1);
+          nextAdditionalEmails.splice(newOwnerIndex, 1);
+        }
+        transaction.update(docRef, {
+          ownerUid: uid,
+          ownerEmail: SUPER_ADMIN_EMAIL,
+          additionalAdminUids: nextAdditionalUids,
+          additionalAdminEmails: nextAdditionalEmails,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return;
+    }
+
     allowed = data.ownerUid === uid || additionalUids.includes(uid);
 
     if (allowed) {
       if (data.ownerUid === uid) {
         transaction.update(docRef, {
-          ownerEmail: email,
+          ownerEmail: normalizedEmail,
           updatedAt: FieldValue.serverTimestamp(),
         });
       } else {
-        const additionalEmails = Array.from(new Set([...(data.additionalAdminEmails ?? []), email]));
+        const updatedAdditionalEmails = Array.from(new Set([...additionalEmails, normalizedEmail]));
         transaction.update(docRef, {
-          additionalAdminEmails: additionalEmails,
+          additionalAdminEmails: updatedAdditionalEmails,
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
@@ -324,7 +387,7 @@ export async function getCurrentAdminSession(): Promise<DecodedIdToken | null> {
     const decoded = await verifyAdminSessionCookie(sessionCookie);
     const config = await getAdminConfig();
 
-    if (!config) {
+    if (!config || config.ownerEmail?.trim().toLowerCase() !== SUPER_ADMIN_EMAIL) {
       return null;
     }
 

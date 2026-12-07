@@ -1,8 +1,13 @@
 'use client';
 
+'use client';
+
 import { Facebook } from 'lucide-react';
+import { useAgency } from '@/components/agency/agency-context';
 
 export function Footer() {
+  const { agency } = useAgency();
+  const address = agency.id === 'amatitlan' ? < >9na calle 03-20 Barrio San Antonio<br />Amatitlán</> : <>San Vicente Pacaya</>;
   return (
     <footer className="bg-black">
       <div className="container mx-auto py-16 px-4">
@@ -11,8 +16,7 @@ export function Footer() {
           <div className="text-center md:text-left">
             <h3 className="text-white font-bold text-xl mb-2">Ubicación</h3>
             <p className="text-gray-300 text-lg">
-              9na calle 03-20 Barrio San Antonio<br />
-              Amatitlán
+              {address}
             </p>
           </div>
 

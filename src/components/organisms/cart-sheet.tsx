@@ -5,7 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { Button } from '@/components/ui/button';
 import { MessageCircle, ShoppingCart, Minus, Plus, Trash2 } from 'lucide-react';
 import { CartItem, useCart } from '@/components/cart/cart-context';
-import { WHATSAPP_NUMBER } from '@/lib/whatsapp';
+import { useAgency } from '@/components/agency/agency-context';
 
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('es-GT', {
@@ -56,10 +56,11 @@ const buildWhatsAppMessage = (items: CartItem[], total: number) => {
 };
 
 export function CartSheet() {
+  const { agency } = useAgency();
   const { items, total, itemCount, increment, decrement, removeItem, clear } = useCart();
 
   const message = useMemo(() => buildWhatsAppMessage(items, total), [items, total]);
-  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  const whatsappUrl = `https://wa.me/${agency.whatsapp}?text=${encodeURIComponent(message)}`;
   const hasItems = items.length > 0;
 
   return (
@@ -139,10 +140,10 @@ export function CartSheet() {
               <span>{formatPrice(total)}</span>
             </div>
             <div className="mt-4 grid gap-2">
-              <Button asChild className="bg-green-600 hover:bg-green-700">
-                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+              <Button asChild className="bg-green-600 hover:bg-green-700" disabled={!agency.whatsapp}>
+                <a href={agency.whatsapp ? whatsappUrl : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!agency.whatsapp}>
                   <MessageCircle className="h-4 w-4" />
-                  Ordenar por WhatsApp
+                  {agency.whatsapp ? 'Ordenar por WhatsApp' : 'WhatsApp pendiente de configurar'}
                 </a>
               </Button>
               <Button

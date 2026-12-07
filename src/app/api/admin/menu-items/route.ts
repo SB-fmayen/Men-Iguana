@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request: NextRequest) {
@@ -34,8 +33,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Precio invalido' }, { status: 400 });
     }
 
-    const itemsSnapshot = await adminDb
-      .collection('menu_items')
+    const { menuItems } = await getAdminAgencyCollections();
+    const itemsSnapshot = await menuItems
       .where('categoryId', '==', categoryId)
       .get();
 
@@ -43,7 +42,7 @@ export async function POST(request: NextRequest) {
       return Math.max(max, (doc.data().order ?? 0) as number);
     }, -1);
 
-    const docRef = await adminDb.collection('menu_items').add({
+    const docRef = await menuItems.add({
       name: name.trim(),
       price: priceValue,
       description: description?.trim() ?? '',

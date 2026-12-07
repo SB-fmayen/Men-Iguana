@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { menuData } from '@/lib/menu-data';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
 import { Menu, Search } from 'lucide-react';
@@ -13,12 +12,15 @@ import { PARENT_MENU_CONFIG, getParentSlugsFromCategory } from '@/lib/subcategor
 import { useFirestore } from '@/firebase';
 import { useMenuCollections } from '@/hooks/use-menu-collections';
 import { buildCategoriesWithItemCount } from '@/repositories/menu-repository';
+import { useAgency } from '@/components/agency/agency-context';
+import { AGENCIES, getAgencyMenuData } from '@/lib/agencies';
 
 export function MenuHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuDialogOpen, setMenuDialogOpen] = useState(false);
   const router = useRouter();
+  const { agencyId, agency, setAgencyId } = useAgency();
 
   const firestore = useFirestore();
   const { categories, items } = useMenuCollections(firestore);
@@ -50,14 +52,14 @@ export function MenuHeader() {
       }));
     }
 
-    // Fallback a datos estáticos mientras carga Firestore
-    return menuData.map((cat) => ({
+    // Fallback local mientras se prepara el catálogo independiente de cada agencia.
+    return getAgencyMenuData(agencyId).map((cat) => ({
       id: cat.name,
       name: cat.name,
       parentCategory: cat.parentCategory,
       itemCount: cat.items.length,
     }));
-  }, [categories, items]);
+  }, [categories, items, agencyId]);
 
   const menuCards = useMemo(() => {
     const parentCardsBySlug = new Map<string, { id: string; name: string; routeName: string; itemCount: number }>();
@@ -167,6 +169,17 @@ export function MenuHeader() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
+          <label className="sr-only" htmlFor="agency-selector">Agencia</label>
+          <select
+            id="agency-selector"
+            value={agencyId}
+            onChange={(event) => setAgencyId(event.target.value as typeof agencyId)}
+            className="max-w-32 rounded-md border border-gray-600 bg-gray-900 px-2 py-2 text-xs font-semibold text-white sm:max-w-none sm:text-sm"
+            aria-label={`Agencia activa: ${agency.name}`}
+          >
+            <option value={AGENCIES.amatitlan.id}>Amatitlán</option>
+            <option value={AGENCIES.sanVicente.id}>San Vicente Pacaya</option>
+          </select>
           {/* Mobile Navigation */}
           <div className="md:hidden">
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>

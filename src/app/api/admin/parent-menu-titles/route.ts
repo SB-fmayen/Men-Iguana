@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
 
 export async function GET() {
   try {
@@ -9,7 +8,8 @@ export async function GET() {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    const snapshot = await adminDb.collection('parent_menu_titles').get();
+    const { parentMenuTitles } = await getAdminAgencyCollections();
+    const snapshot = await parentMenuTitles.get();
     const titles: Record<string, string> = {};
 
     snapshot.docs.forEach((doc) => {
