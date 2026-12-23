@@ -8,23 +8,22 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, MapPin, Store } from 'lucide-react';
 import { useAgency } from '@/components/agency/agency-context';
-import { AGENCIES, getAgencyMenuData } from '@/lib/agencies';
+import { AGENCY_LIST, getAgencyMenuData, type AgencyId } from '@/lib/agencies';
 
-export function AdminPageContent({ email, isSuperAdmin }: { email: string; isSuperAdmin: boolean }) {
-  const { agencyId, setAgencyId, agency, isAgencyReady } = useAgency();
+export function AdminPageContent({ email, isSuperAdmin, allowedAgencyIds }: { email: string; isSuperAdmin: boolean; allowedAgencyIds: AgencyId[] }) {
+  const { agencyId, setAgencyId, agency } = useAgency();
   const [viewingAgency, setViewingAgency] = useState(false);
+  const canSwitchAgency = allowedAgencyIds.length > 1;
+  const selectionKey = `menu-iguana-admin-agency-${email}`;
 
   useEffect(() => {
-    if (!isSuperAdmin) setAgencyId(AGENCIES.amatitlan.id);
-    else if (isAgencyReady) {
-      setViewingAgency(window.sessionStorage.getItem('menu-iguana-admin-agency') === agencyId);
-    }
-  }, [isSuperAdmin, isAgencyReady, agencyId, setAgencyId]);
+    setViewingAgency(window.sessionStorage.getItem(selectionKey) === agencyId);
+  }, [agencyId, selectionKey]);
 
   const openAgency = (id: typeof agencyId) => {
-    setAgencyId(id);
-    window.sessionStorage.setItem('menu-iguana-admin-agency', id);
+    window.sessionStorage.setItem(selectionKey, id);
     setViewingAgency(true);
+    setAgencyId(id);
   };
 
   return (
@@ -36,14 +35,14 @@ export function AdminPageContent({ email, isSuperAdmin }: { email: string; isSup
         </p>
         <AdminLogoutButton />
       </section>
-      {isSuperAdmin && !viewingAgency ? (
+      {canSwitchAgency && !viewingAgency ? (
         <section className="mx-auto max-w-5xl space-y-4">
           <div>
             <h2 className="text-2xl font-bold">Agencias</h2>
             <p className="text-sm text-muted-foreground">Elige una agencia para administrar sus categorías y productos.</p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            {[AGENCIES.amatitlan, AGENCIES.sanVicente].map((branch) => {
+            {AGENCY_LIST.filter((branch) => allowedAgencyIds.includes(branch.id)).map((branch) => {
               const menu = getAgencyMenuData(branch.id);
               const productCount = menu.reduce((count, category) => count + category.items.length, 0);
               return (
@@ -69,17 +68,15 @@ export function AdminPageContent({ email, isSuperAdmin }: { email: string; isSup
         </section>
       ) : (
         <>
-          {isSuperAdmin && (
-            <div className="mx-auto flex max-w-5xl items-center justify-between rounded-lg border bg-white p-3">
+          <div className="mx-auto flex max-w-5xl items-center justify-between rounded-lg border bg-white p-3">
               <p className="font-semibold">Administrando: {agency.name}</p>
-              <Button variant="outline" onClick={() => {
-                window.sessionStorage.removeItem('menu-iguana-admin-agency');
+              {canSwitchAgency && <Button variant="outline" onClick={() => {
+                window.sessionStorage.removeItem(selectionKey);
                 setViewingAgency(false);
               }}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Ver agencias
-              </Button>
+              </Button>}
             </div>
-          )}
           <section className="mx-auto max-w-5xl">
             <AdminMenuViewer />
           </section>

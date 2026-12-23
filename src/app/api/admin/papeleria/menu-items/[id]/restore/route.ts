@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 
 export async function POST(
   request: NextRequest,
@@ -35,6 +35,8 @@ export async function POST(
 
     return NextResponse.json({ ok: true, id: originalId });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error restoring paper bin item:', error);
     return NextResponse.json({ error: 'Error al restaurar el producto' }, { status: 500 });
   }

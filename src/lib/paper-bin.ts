@@ -1,5 +1,6 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
+import { DEFAULT_AGENCY_ID, type AgencyId } from '@/lib/agencies';
 
 export type PaperBinIntervalUnit = 'minutes' | 'hours' | 'days' | 'weeks' | 'months';
 
@@ -12,7 +13,10 @@ export interface PaperBinScheduleConfig {
   lastRunDeletedCount: number;
 }
 
-const PAPER_BIN_SCHEDULE_PATH = adminDb.collection('system').doc('paper_bin_schedule');
+function getScheduleDocument(agencyId: AgencyId) {
+  const path = agencyId === DEFAULT_AGENCY_ID ? 'system' : `agencies/${agencyId}/system`;
+  return adminDb.collection(path).doc('paper_bin_schedule');
+}
 const DELETE_BATCH_SIZE = 400;
 
 function sanitizeIntervalValue(value: number) {
@@ -50,11 +54,12 @@ export function calculateNextRunAt(baseDate: Date, intervalValue: number, interv
   return nextDate;
 }
 
-export async function emptyPaperBinCollection() {
+export async function emptyPaperBinCollection(agencyId: AgencyId) {
+  const collectionPath = agencyId === DEFAULT_AGENCY_ID ? 'deleted_menu_items' : `agencies/${agencyId}/deleted_menu_items`;
   let deletedCount = 0;
 
   while (true) {
-    const snapshot = await adminDb.collection('deleted_menu_items').limit(DELETE_BATCH_SIZE).get();
+    const snapshot = await adminDb.collection(collectionPath).limit(DELETE_BATCH_SIZE).get();
 
     if (snapshot.empty) {
       break;
@@ -74,8 +79,8 @@ export async function emptyPaperBinCollection() {
   return deletedCount;
 }
 
-export async function getPaperBinScheduleConfig(): Promise<PaperBinScheduleConfig> {
-  const snapshot = await PAPER_BIN_SCHEDULE_PATH.get();
+export async function getPaperBinScheduleConfig(agencyId: AgencyId): Promise<PaperBinScheduleConfig> {
+  const snapshot = await getScheduleDocument(agencyId).get();
 
   if (!snapshot.exists) {
     return {
@@ -110,7 +115,7 @@ export async function getPaperBinScheduleConfig(): Promise<PaperBinScheduleConfi
   };
 }
 
-export async function updatePaperBinScheduleConfig(input: {
+export async function updatePaperBinScheduleConfig(agencyId: AgencyId, input: {
   enabled: boolean;
   intervalValue: number;
   intervalUnit: PaperBinIntervalUnit;
@@ -122,7 +127,7 @@ export async function updatePaperBinScheduleConfig(input: {
     ? calculateNextRunAt(now, intervalValue, input.intervalUnit)
     : null;
 
-  await PAPER_BIN_SCHEDULE_PATH.set(
+  await getScheduleDocument(agencyId).set(
     {
       enabled: input.enabled,
       intervalValue,
@@ -142,8 +147,8 @@ export async function updatePaperBinScheduleConfig(input: {
   };
 }
 
-export async function runScheduledPaperBinCleanupIfDue(currentUid: string) {
-  const config = await getPaperBinScheduleConfig();
+export async function runScheduledPaperBinCleanupIfDue(agencyId: AgencyId, currentUid: string) {
+  const config = await getPaperBinScheduleConfig(agencyId);
 
   if (!config.enabled || !config.nextRunAt) {
     return { executed: false, deletedCount: 0, nextRunAt: config.nextRunAt };
@@ -154,10 +159,10 @@ export async function runScheduledPaperBinCleanupIfDue(currentUid: string) {
     return { executed: false, deletedCount: 0, nextRunAt: config.nextRunAt };
   }
 
-  const deletedCount = await emptyPaperBinCollection();
+  const deletedCount = await emptyPaperBinCollection(agencyId);
   const nextRunAt = calculateNextRunAt(now, config.intervalValue, config.intervalUnit);
 
-  await PAPER_BIN_SCHEDULE_PATH.set(
+  await getScheduleDocument(agencyId).set(
     {
       nextRunAt: Timestamp.fromDate(nextRunAt),
       lastRunAt: FieldValue.serverTimestamp(),

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyId, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 import {
   type PaperBinIntervalUnit,
   getPaperBinScheduleConfig,
@@ -15,7 +15,7 @@ export async function GET() {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    const schedule = await getPaperBinScheduleConfig();
+    const schedule = await getPaperBinScheduleConfig(await getAdminAgencyId());
 
     return NextResponse.json({
       ok: true,
@@ -26,6 +26,8 @@ export async function GET() {
       },
     });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error getting paper bin schedule:', error);
     return NextResponse.json({ error: 'Error al cargar la programación' }, { status: 500 });
   }
@@ -58,7 +60,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    const updated = await updatePaperBinScheduleConfig({
+    const updated = await updatePaperBinScheduleConfig(await getAdminAgencyId(), {
       enabled,
       intervalValue,
       intervalUnit: (intervalUnit as PaperBinIntervalUnit) ?? 'weeks',
@@ -73,6 +75,8 @@ export async function PATCH(request: NextRequest) {
       },
     });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error updating paper bin schedule:', error);
     return NextResponse.json({ error: 'Error al guardar la programación' }, { status: 500 });
   }

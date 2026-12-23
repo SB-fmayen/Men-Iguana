@@ -13,7 +13,7 @@ import { useFirestore } from '@/firebase';
 import { useMenuCollections } from '@/hooks/use-menu-collections';
 import { buildCategoriesWithItemCount } from '@/repositories/menu-repository';
 import { useAgency } from '@/components/agency/agency-context';
-import { AGENCIES, getAgencyMenuData } from '@/lib/agencies';
+import { AGENCY_LIST, getAgencyMenuData } from '@/lib/agencies';
 
 export function MenuHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -177,8 +177,7 @@ export function MenuHeader() {
             className="max-w-28 rounded-md border border-gray-600 bg-gray-900 px-2 py-2 text-xs font-semibold text-white sm:max-w-32 sm:text-sm md:max-w-none"
             aria-label={`Agencia activa: ${agency.name}`}
           >
-            <option value={AGENCIES.amatitlan.id}>Amatitlán</option>
-            <option value={AGENCIES.sanVicente.id}>San Vicente Pacaya</option>
+            {AGENCY_LIST.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
           </select>
           {/* Mobile Navigation */}
           <div className="md:hidden">
@@ -222,7 +221,7 @@ export function MenuHeader() {
 
         {/* Menu Dialog with Categories */}
         <Dialog open={menuDialogOpen} onOpenChange={setMenuDialogOpen}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="menu-surface max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-3xl font-bold text-gray-900">Menú</DialogTitle>
             </DialogHeader>
@@ -234,7 +233,7 @@ export function MenuHeader() {
                     href={category.routeName}
                     onClick={() => setMenuDialogOpen(false)}
                   >
-                    <div className="flex flex-col h-full rounded-2xl border-4 border-black shadow-md hover:shadow-lg transition-all duration-200 bg-white overflow-hidden cursor-pointer group">
+                    <div className="menu-card flex flex-col h-full overflow-hidden cursor-pointer group">
                       <div className="flex gap-4 p-6">
                         <div className="flex-1 flex flex-col justify-center">
                           <h3 className="font-bold text-lg text-black mb-1">

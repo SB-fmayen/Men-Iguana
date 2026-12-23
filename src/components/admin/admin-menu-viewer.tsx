@@ -1,5 +1,7 @@
 'use client';
 
+import { useAdminFetch } from '@/components/agency/agency-context';
+
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import Link from 'next/link';
 import { Plus, Edit2 } from 'lucide-react';
 
 export function AdminMenuViewer() {
+  const adminFetch = useAdminFetch();
   const firestore = useFirestore();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -88,7 +91,7 @@ export function AdminMenuViewer() {
 
     const loadParentTitles = async () => {
       try {
-        const response = await fetch('/api/admin/parent-menu-titles', { cache: 'no-store' });
+        const response = await adminFetch('/api/admin/parent-menu-titles', { cache: 'no-store' });
         const payload = (await response.json()) as {
           titles?: Record<string, string>;
         };
@@ -117,7 +120,7 @@ export function AdminMenuViewer() {
 
     setIsEditing(true);
     try {
-      const response = await fetch(`/api/admin/categories/${editingCategory.id}`, {
+      const response = await adminFetch(`/api/admin/categories/${editingCategory.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: editingName.trim() }),
@@ -147,7 +150,7 @@ export function AdminMenuViewer() {
 
     setIsCreating(true);
     try {
-      const response = await fetch('/api/admin/categories', {
+      const response = await adminFetch('/api/admin/categories', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -174,7 +177,7 @@ export function AdminMenuViewer() {
 
   const handleToggleActive = async (category: FirestoreMenuCategory) => {
     try {
-      const response = await fetch(`/api/admin/categories/${category.id}`, {
+      const response = await adminFetch(`/api/admin/categories/${category.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -201,7 +204,7 @@ export function AdminMenuViewer() {
     try {
       await Promise.all(
         parentCategories.map(async (category) => {
-          const response = await fetch(`/api/admin/categories/${category.id}`, {
+          const response = await adminFetch(`/api/admin/categories/${category.id}`, {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',

@@ -24,7 +24,7 @@ export function MenuItemCard({ item, categoryName, categoryLabel }: MenuItemCard
   const itemCategoryLabel = categoryLabel ?? categoryName;
 
   return (
-    <Card className="flex flex-col h-full rounded-lg border-2 border-black shadow-[6px_6px_0_#000] hover:shadow-[8px_8px_0_#000] transition-all duration-200 bg-white">
+    <Card className="menu-card flex flex-col h-full">
       <CardHeader className="flex-grow pb-2">
         <CardTitle className="font-headline font-bold text-xl">{item.name}</CardTitle>
       </CardHeader>

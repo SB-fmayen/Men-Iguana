@@ -6,10 +6,6 @@ export function middleware(request: NextRequest) {
   const hasSession = !!request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
 
   if (pathname.startsWith('/admin/login')) {
-    if (hasSession) {
-      return NextResponse.redirect(new URL('/admin', request.url));
-    }
-
     return NextResponse.next();
   }
 

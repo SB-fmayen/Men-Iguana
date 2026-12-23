@@ -40,7 +40,7 @@ function AdminLoginContent() {
           setErrorMessage(data.error);
         }
 
-        if (data.isAuthenticated && data.isOwner) {
+        if (data.isAuthenticated) {
           router.replace(nextPath);
           router.refresh();
         }

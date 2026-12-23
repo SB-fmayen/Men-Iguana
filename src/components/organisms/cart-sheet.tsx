@@ -63,6 +63,12 @@ export function CartSheet() {
   const whatsappUrl = `https://wa.me/${agency.whatsapp}?text=${encodeURIComponent(message)}`;
   const hasItems = items.length > 0;
 
+  const handleOrder = () => {
+    if (!agency.whatsapp || !hasItems) return;
+    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    clear();
+  };
+
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -140,11 +146,9 @@ export function CartSheet() {
               <span>{formatPrice(total)}</span>
             </div>
             <div className="mt-4 grid gap-2">
-              <Button asChild className="bg-green-600 hover:bg-green-700" disabled={!agency.whatsapp}>
-                <a href={agency.whatsapp ? whatsappUrl : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!agency.whatsapp}>
-                  <MessageCircle className="h-4 w-4" />
-                  {agency.whatsapp ? 'Ordenar por WhatsApp' : 'WhatsApp pendiente de configurar'}
-                </a>
+              <Button type="button" className="bg-green-600 hover:bg-green-700" disabled={!agency.whatsapp} onClick={handleOrder}>
+                <MessageCircle className="h-4 w-4" />
+                {agency.whatsapp ? 'Ordenar por WhatsApp' : 'WhatsApp pendiente de configurar'}
               </Button>
               <Button
                 type="button"

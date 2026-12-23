@@ -1,5 +1,7 @@
 'use client';
 
+import { useAdminFetch } from '@/components/agency/agency-context';
+
 import { useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -24,6 +26,7 @@ import {
 } from '@/lib/subcategory-routing';
 
 export default function AdminCategoryPage() {
+  const adminFetch = useAdminFetch();
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -99,7 +102,7 @@ export default function AdminCategoryPage() {
 
     setIsCreating(true);
     try {
-      const response = await fetch('/api/admin/menu-items', {
+      const response = await adminFetch('/api/admin/menu-items', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -142,7 +145,7 @@ export default function AdminCategoryPage() {
 
     setIsEditing(true);
     try {
-      const response = await fetch(`/api/admin/menu-items/${editingItem.id}`, {
+      const response = await adminFetch(`/api/admin/menu-items/${editingItem.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -170,7 +173,7 @@ export default function AdminCategoryPage() {
 
   const handleToggleActive = async (item: FirestoreMenuItem) => {
     try {
-      const response = await fetch(`/api/admin/menu-items/${item.id}`, {
+      const response = await adminFetch(`/api/admin/menu-items/${item.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -199,7 +202,7 @@ export default function AdminCategoryPage() {
     }
 
     try {
-      const response = await fetch(`/api/admin/menu-items/${item.id}`, {
+      const response = await adminFetch(`/api/admin/menu-items/${item.id}`, {
         method: 'DELETE',
       });
 
@@ -220,7 +223,7 @@ export default function AdminCategoryPage() {
 
     setIsEditingCategoryTitle(true);
     try {
-      const response = await fetch(`/api/admin/categories/${categoryData.id}`, {
+      const response = await adminFetch(`/api/admin/categories/${categoryData.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
