@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { getParentSlugsFromCategory, getSubcategoryFields } from '@/lib/subcategory-routing';
 
 export async function PATCH(
   request: NextRequest,
@@ -14,12 +15,18 @@ export async function PATCH(
     if (!session) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
-    const body = (await request.json()) as {
+    const submitted = (await request.json()) as {
       name?: string;
       isActive?: boolean;
       subcategory?: string;
       parentCategory?: string;
     };
+    const parentSlug = submitted.parentCategory?.trim()
+      ? getParentSlugsFromCategory('', submitted.parentCategory)[0]
+      : undefined;
+    const body = parentSlug && submitted.subcategory?.trim()
+      ? { ...submitted, ...getSubcategoryFields(parentSlug, submitted.subcategory) }
+      : submitted;
 
     const updateData: Record<string, unknown> = {
       updatedAt: FieldValue.serverTimestamp(),

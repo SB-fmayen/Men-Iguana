@@ -21,7 +21,10 @@ import { getCategoryWithItemsByName } from '@/repositories/menu-repository';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   PARENT_MENU_CONFIG,
+  getCategoryDisplayName,
+  getCategorySubcategoryMeta,
   getParentSlugsFromCategory,
+  getSubcategoryFields,
   isParentMenuSlug,
 } from '@/lib/subcategory-routing';
 
@@ -60,6 +63,7 @@ export default function AdminCategoryPage() {
   const inferredParentSlug = categoryData
     ? getParentSlugsFromCategory(categoryData.name, categoryData.parentCategory)[0]
     : undefined;
+  const selectedParentSlug = requestedParent && isParentMenuSlug(requestedParent) ? requestedParent : inferredParentSlug;
 
   const inferredParentConfig = inferredParentSlug ? PARENT_MENU_CONFIG[inferredParentSlug] : null;
   const backHref = requestedParentConfig?.adminHref ?? inferredParentConfig?.adminHref ?? '/admin';
@@ -90,6 +94,8 @@ export default function AdminCategoryPage() {
       </div>
     );
   }
+
+  const categoryDisplayName = getCategoryDisplayName(categoryData, selectedParentSlug);
 
   const handleCreateItem = async () => {
     if (!newItemName.trim() || !newItemPrice.trim()) return;
@@ -221,6 +227,14 @@ export default function AdminCategoryPage() {
       return;
     }
 
+    const meta = getCategorySubcategoryMeta(categoryData, selectedParentSlug);
+    const nextTitle = categoryTitleDraft.trim();
+    if (nextTitle === categoryDisplayName) {
+      setIsCategoryDialogOpen(false);
+      return;
+    }
+    const fields = meta ? getSubcategoryFields(meta.parentSlug, nextTitle) : { name: nextTitle };
+
     setIsEditingCategoryTitle(true);
     try {
       const response = await adminFetch(`/api/admin/categories/${categoryData.id}`, {
@@ -228,9 +242,7 @@ export default function AdminCategoryPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          name: categoryTitleDraft.trim(),
-        }),
+        body: JSON.stringify(fields),
       });
 
       if (!response.ok) {
@@ -241,7 +253,7 @@ export default function AdminCategoryPage() {
       const nextParentQuery = searchParams.get('parent');
       const nextQuery = nextParentQuery ? `?parent=${encodeURIComponent(nextParentQuery)}` : '';
       setIsCategoryDialogOpen(false);
-      router.replace(`/admin/${encodeURIComponent(categoryTitleDraft.trim())}${nextQuery}`);
+      router.replace(`/admin/${encodeURIComponent(fields.name)}${nextQuery}`);
       router.refresh();
     } catch (error) {
       console.error('Error editing category title:', error);
@@ -268,14 +280,14 @@ export default function AdminCategoryPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
               <h1 className="text-4xl md:text-5xl font-bold text-gray-900">
-                {categoryData.name}
+                {categoryDisplayName}
               </h1>
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 onClick={() => {
-                  setCategoryTitleDraft(categoryData.name);
+                  setCategoryTitleDraft(categoryDisplayName);
                   setIsCategoryDialogOpen(true);
                 }}
                 title="Editar título"

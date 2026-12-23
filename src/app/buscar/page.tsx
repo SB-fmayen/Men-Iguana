@@ -13,6 +13,7 @@ import { useMenuCollections } from '@/hooks/use-menu-collections';
 import { buildSearchDataSource } from '@/repositories/menu-repository';
 import { useAgency } from '@/components/agency/agency-context';
 import { getAgencyMenuData } from '@/lib/agencies';
+import { getCategoryOrderLabel } from '@/lib/subcategory-routing';
 
 function SearchResults() {
   const searchParams = useSearchParams();
@@ -27,6 +28,7 @@ function SearchResults() {
     if (firestoreDataSource.length === 0) {
       return getAgencyMenuData(agencyId).map((category) => ({
         category: category.name,
+        categoryLabel: getCategoryOrderLabel(category),
         items: category.items,
       }));
     }
@@ -38,10 +40,12 @@ function SearchResults() {
   const searchResults = dataSource
     .map((categoryGroup) => ({
       category: categoryGroup.category,
+      categoryLabel: categoryGroup.categoryLabel,
       items: categoryGroup.items.filter((item) =>
         item.name.toLowerCase().includes(searchText.toLowerCase()) ||
         (item.description && item.description.toLowerCase().includes(searchText.toLowerCase())) ||
-        categoryGroup.category.toLowerCase().includes(searchText.toLowerCase())
+        categoryGroup.category.toLowerCase().includes(searchText.toLowerCase()) ||
+        categoryGroup.categoryLabel.toLowerCase().includes(searchText.toLowerCase())
       ),
     }))
     .filter((result) => result.items.length > 0);
@@ -85,14 +89,14 @@ function SearchResults() {
                 {searchResults.map((result) => (
                   <section key={result.category}>
                     <h2 className="text-2xl font-bold text-gray-900 mb-6 border-b-2 border-gray-200 pb-2">
-                      {result.category}
+                      {result.categoryLabel}
                       <span className="text-sm font-normal text-gray-500 ml-2">
                         ({result.items.length} {result.items.length === 1 ? 'resultado' : 'resultados'})
                       </span>
                     </h2>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                       {result.items.map((item) => (
-                        <MenuItemCard key={item.name} item={item} categoryName={result.category} />
+                        <MenuItemCard key={item.name} item={item} categoryName={result.category} categoryLabel={result.categoryLabel} />
                       ))}
                     </div>
                   </section>

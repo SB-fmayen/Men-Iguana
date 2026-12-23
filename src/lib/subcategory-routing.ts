@@ -59,6 +59,39 @@ export function normalizeText(value: string) {
     .trim();
 }
 
+function getParentNameRemainder(value: string, parentTitle: string): string | null {
+  const trimmed = value.trim();
+  const normalized = normalizeText(trimmed);
+  const prefix = normalizeText(parentTitle);
+  if (!prefix || !normalized.startsWith(prefix)) return null;
+
+  const remainder = trimmed.slice(parentTitle.trim().length);
+  if (remainder && !/^[\s\-–—:(]/.test(remainder)) return null;
+  return remainder.replace(/^\s*[-–—:]?\s*/, '').trim();
+}
+
+export function removeRepeatedParentName(value: string) {
+  let label = value.trim();
+  for (const { title } of Object.values(PARENT_MENU_CONFIG)) {
+    let remainder = getParentNameRemainder(label, title);
+    while (remainder && getParentNameRemainder(remainder, title) !== null) {
+      label = remainder;
+      remainder = getParentNameRemainder(label, title);
+    }
+  }
+  return label;
+}
+
+export function getSubcategoryFields(parentSlug: ParentMenuSlug, subcategoryName: string) {
+  const parentCategory = PARENT_MENU_CONFIG[parentSlug].title;
+  const subcategory = removeRepeatedParentName(subcategoryName);
+  // Keep an unambiguous route name when different parents use the same short label.
+  const name = getParentNameRemainder(subcategory, parentCategory)
+    ? subcategory
+    : `${parentCategory} - ${subcategory}`;
+  return { name, parentCategory, subcategory };
+}
+
 export function getSubcategorySlug(value: string): SubcategorySlug | null {
   const normalized = normalizeText(value);
 
@@ -90,14 +123,15 @@ export function getSubcategoryMeta(
   // El campo subcategory explícito tiene prioridad total.
   // Se usa su valor como label y se genera la key a partir de él.
   if (explicitSubcategory?.trim()) {
-    const normalizedExplicit = normalizeText(explicitSubcategory);
+    const label = removeRepeatedParentName(explicitSubcategory);
+    const normalizedExplicit = normalizeText(label);
     const cleanKey = normalizedExplicit.replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
     if (cleanKey) {
       // Mantener sortOrder canónico para las subcategorías estándar
-      if (cleanKey === 'tradicionales') return { key: 'tradicionales', label: explicitSubcategory.trim(), sortOrder: 1 };
-      if (cleanKey === 'especialidades') return { key: 'especialidades', label: explicitSubcategory.trim(), sortOrder: 2 };
-      if (cleanKey === 'premium') return { key: 'premium', label: explicitSubcategory.trim(), sortOrder: 3 };
-      return { key: cleanKey, label: explicitSubcategory.trim(), sortOrder: 10 };
+      if (cleanKey === 'tradicionales') return { key: 'tradicionales', label, sortOrder: 1 };
+      if (cleanKey === 'especialidades') return { key: 'especialidades', label, sortOrder: 2 };
+      if (cleanKey === 'premium') return { key: 'premium', label, sortOrder: 3 };
+      return { key: cleanKey, label, sortOrder: 10 };
     }
   }
 
@@ -200,4 +234,33 @@ export function getParentSlugsFromCategory(name: string, parentCategory?: string
   }
 
   return [];
+}
+
+interface CategoryLabelSource {
+  name: string;
+  parentCategory?: string;
+  subcategory?: string;
+}
+
+export function getCategorySubcategoryMeta(category: CategoryLabelSource, preferredParent?: ParentMenuSlug) {
+  const parentSlugs = getParentSlugsFromCategory(category.name, category.parentCategory);
+  const parentSlug = preferredParent && parentSlugs.includes(preferredParent) ? preferredParent : parentSlugs[0];
+  if (!parentSlug) return null;
+
+  const meta = getSubcategoryMeta(category.name, parentSlug, category.subcategory, category.parentCategory);
+  return meta ? { ...meta, parentSlug } : null;
+}
+
+export function getCategoryDisplayName(category: CategoryLabelSource, preferredParent?: ParentMenuSlug) {
+  return getCategorySubcategoryMeta(category, preferredParent)?.label ?? removeRepeatedParentName(category.name);
+}
+
+export function getCategoryOrderLabel(category: CategoryLabelSource, preferredParent?: ParentMenuSlug) {
+  const meta = getCategorySubcategoryMeta(category, preferredParent);
+  if (!meta) return removeRepeatedParentName(category.name);
+
+  const parentTitle = PARENT_MENU_CONFIG[meta.parentSlug].title;
+  const alreadyContainsParent = getParentNameRemainder(meta.label, parentTitle) !== null
+    || (!!category.parentCategory && getParentNameRemainder(meta.label, category.parentCategory) !== null);
+  return alreadyContainsParent ? meta.label : `${parentTitle} ${meta.label}`;
 }

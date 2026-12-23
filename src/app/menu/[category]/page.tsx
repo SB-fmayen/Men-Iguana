@@ -16,7 +16,8 @@ import { getAgencyMenuData } from '@/lib/agencies';
 import {
   PARENT_MENU_CONFIG,
   getParentSlugsFromCategory,
-  getSubcategoryMeta,
+  getCategoryDisplayName,
+  getCategoryOrderLabel,
   isParentMenuSlug,
 } from '@/lib/subcategory-routing';
 
@@ -53,23 +54,7 @@ export default function CategoryPage() {
       ? requestedParent
       : inferredParentSlug;
 
-  const displayCategoryLabel = useMemo(() => {
-    if (!category || !selectedParentSlug) {
-      return category?.name;
-    }
-
-    const subcategoryMeta = getSubcategoryMeta(
-      category.name,
-      selectedParentSlug,
-      category.subcategory
-    );
-
-    if (!subcategoryMeta) {
-      return category.name;
-    }
-
-    return `${PARENT_MENU_CONFIG[selectedParentSlug].title} ${subcategoryMeta.label}`;
-  }, [category, selectedParentSlug]);
+  const displayCategoryLabel = category ? getCategoryOrderLabel(category, selectedParentSlug) : undefined;
 
   if (!category) {
     return (
@@ -97,7 +82,7 @@ export default function CategoryPage() {
       <div className="mb-12">
         <div className="flex items-center gap-4 mb-4">
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900">
-            {category.name}
+            {getCategoryDisplayName(category, selectedParentSlug)}
           </h1>
         </div>
         <p className="text-lg text-gray-600">
