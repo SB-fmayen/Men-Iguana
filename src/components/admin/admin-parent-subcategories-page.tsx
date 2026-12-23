@@ -20,6 +20,8 @@ import { getItemsByCategoryIdCount, getSortedCategories } from '@/repositories/m
 import {
   type ParentMenuSlug,
   PARENT_MENU_CONFIG,
+  getCategoryDisplayName,
+  getSubcategoryFields,
 } from '@/lib/subcategory-routing';
 
 export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: ParentMenuSlug }) {
@@ -105,20 +107,20 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
   const handleEditCategory = async () => {
     if (!editingCategory || !editingName.trim()) return;
 
-    setIsEditing(true);
-
-    // Derivar la nueva etiqueta de subcategoría quitando el prefijo del título padre
     const trimmedName = editingName.trim();
-    const prefixRegex = new RegExp(`^${parentTitle}\\s*[-–]?\\s*`, 'i');
-    const newSubcategory = trimmedName.replace(prefixRegex, '').trim() || trimmedName;
+    if (trimmedName === getCategoryDisplayName(editingCategory, parentSlug)) {
+      setEditingCategory(null);
+      setEditingName('');
+      return;
+    }
+    const fields = getSubcategoryFields(parentSlug, trimmedName);
 
-    const parentCategoryTitle = PARENT_MENU_CONFIG[parentSlug].title;
-
+    setIsEditing(true);
     try {
       const response = await adminFetch(`/api/admin/categories/${editingCategory.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmedName, subcategory: newSubcategory, parentCategory: parentCategoryTitle }),
+        body: JSON.stringify(fields),
       });
 
       if (!response.ok) {
@@ -161,25 +163,17 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
     }
   };
 
-  // Crea la subcategoría con el mismo formato que usa el flujo de edición:
-  // name = "ParentTitle - SubcategoryLabel", subcategory = "SubcategoryLabel"
   const handleCreateSubcategory = async () => {
     if (!newSubcategoryName.trim()) return;
 
-    const subcategoryName = newSubcategoryName.trim();
-    const parentCategoryTitle = PARENT_MENU_CONFIG[parentSlug].title;
-    const formattedName = `${parentTitle} - ${subcategoryName}`;
+    const fields = getSubcategoryFields(parentSlug, newSubcategoryName);
 
     setIsCreating(true);
     try {
       const response = await adminFetch('/api/admin/categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: formattedName,
-          parentCategory: parentCategoryTitle,
-          subcategory: subcategoryName,
-        }),
+        body: JSON.stringify(fields),
       });
 
       if (!response.ok) {
@@ -285,13 +279,13 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
                         href={`/admin/${encodeURIComponent(entry.source.name)}?parent=${parentSlug}`}
                         className="font-bold text-base sm:text-lg hover:underline"
                       >
-                        {entry.source.name}
+                        {entry.label}
                       </Link>
                       <button
                         type="button"
                         onClick={() => {
                           setEditingCategory(entry.source);
-                          setEditingName(entry.source.name);
+                          setEditingName(entry.label);
                         }}
                         className="p-1.5 rounded hover:bg-gray-100 transition-colors flex-shrink-0"
                         title="Editar nombre"
@@ -413,7 +407,7 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               ¿Estás seguro de que deseas eliminar{' '}
-              <span className="font-semibold">{deletingCategory?.name}</span>?
+              <span className="font-semibold">{deletingCategory && getCategoryDisplayName(deletingCategory, parentSlug)}</span>?
             </p>
             {deletingCategory?.isActive !== false && (
               <p className="text-sm text-amber-600 bg-amber-50 rounded p-2">

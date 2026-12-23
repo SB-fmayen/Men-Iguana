@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { getParentSlugsFromCategory, getSubcategoryFields } from '@/lib/subcategory-routing';
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,7 +12,12 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json()) as { name: string; parentCategory?: string; subcategory?: string };
-    const { name, parentCategory, subcategory } = body;
+    const parentSlug = body.parentCategory?.trim()
+      ? getParentSlugsFromCategory('', body.parentCategory)[0]
+      : undefined;
+    const { name, parentCategory, subcategory } = parentSlug && body.subcategory?.trim()
+      ? getSubcategoryFields(parentSlug, body.subcategory)
+      : body;
 
     if (!name || !name.trim()) {
       return NextResponse.json({ error: 'El nombre de la categoría es requerido' }, { status: 400 });

@@ -4,55 +4,15 @@ import { useMemo } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { MessageCircle, ShoppingCart, Minus, Plus, Trash2 } from 'lucide-react';
-import { CartItem, useCart } from '@/components/cart/cart-context';
+import { useCart } from '@/components/cart/cart-context';
 import { useAgency } from '@/components/agency/agency-context';
+import { buildWhatsAppMessage } from '@/lib/whatsapp-order';
 
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('es-GT', {
     style: 'currency',
     currency: 'GTQ',
   }).format(price);
-};
-
-const formatWhatsAppPrice = (price: number) => {
-  return `Q ${price.toFixed(2)}`;
-};
-
-const getCategoryNameFromId = (itemId: string) => {
-  const parts = itemId.split('::');
-  if (parts.length === 2) {
-    return parts[0];
-  }
-  if (parts.length >= 3) {
-    return parts[1];
-  }
-  return '';
-};
-
-const formatProductName = (categoryName: string) => {
-  if (categoryName === 'Shukos' || categoryName.startsWith('Shukos -')) {
-    return 'Shuko';
-  }
-  return categoryName || 'Producto no especificado';
-};
-
-const buildWhatsAppMessage = (items: CartItem[], total: number) => {
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Buenos días' : hour < 18 ? 'Buenas tardes' : 'Buenas noches';
-  const lines = items
-    .map(
-      (item) =>
-        `${item.quantity}x - ${item.name}\nProducto: ${formatProductName(item.categoryLabel ?? getCategoryNameFromId(item.id))}\nPrecio: ${formatWhatsAppPrice(item.price)}\nSubtotal: ${formatWhatsAppPrice(item.price * item.quantity)}`
-    )
-    .join('\n\n');
-
-  return [
-    `${greeting}, deseo ordenar:`,
-    '',
-    lines,
-    '',
-    `Total: ${formatWhatsAppPrice(total)} Gracias`,
-  ].join('\n');
 };
 
 export function CartSheet() {

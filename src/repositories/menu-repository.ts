@@ -1,6 +1,7 @@
 import type { MenuItem } from '@/lib/menu-data';
 import type { FirestoreMenuCategory, FirestoreMenuItem } from '@/lib/menu-firestore';
 import { toMenuItem } from '@/lib/menu-firestore';
+import { getCategoryOrderLabel } from '@/lib/subcategory-routing';
 
 export interface CategoryWithItemCount {
   id: string;
@@ -141,6 +142,7 @@ export function buildSearchDataSource(
 
   return categories.map((category) => ({
     category: category.name,
+    categoryLabel: getCategoryOrderLabel(category),
     items: items
       .filter((item) => item.categoryId === category.id)
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
