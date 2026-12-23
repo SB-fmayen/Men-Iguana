@@ -15,7 +15,7 @@ export default function Home() {
     <PageTransition>
       <div className="min-h-dvh flex flex-col bg-black">
         <MenuHeader />
-        <div className="flex-1 bg-background">
+        <div className="flex-1 menu-surface">
           {/* Banner Carousel */}
           <BannerCarousel />
 

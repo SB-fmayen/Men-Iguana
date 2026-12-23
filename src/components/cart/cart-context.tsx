@@ -99,8 +99,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clear = useCallback(() => {
+    window.localStorage.removeItem(storageKey);
     setItems([]);
-  }, []);
+  }, [storageKey]);
 
   const total = useMemo(
     () => items.reduce((sum, item) => sum + item.price * item.quantity, 0),

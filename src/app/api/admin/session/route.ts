@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const decoded = await adminAuth.verifyIdToken(idToken, true);
     const email = decoded.email;
 
-    if (!email) {
+    if (!email || decoded.email_verified !== true) {
       return NextResponse.json({ error: 'Tu cuenta de Google no tiene email verificable.' }, { status: 403 });
     }
 

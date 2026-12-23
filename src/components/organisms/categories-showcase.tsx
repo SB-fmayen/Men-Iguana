@@ -79,7 +79,7 @@ export function CategoriesShowcase() {
   }, [categoriesToRender]);
 
   return (
-    <section className="bg-white py-16 md:py-24">
+    <section className="menu-surface py-16 md:py-24">
       <div className="container mx-auto px-4">
         <ScrollReveal>
           <div className="flex items-center justify-between mb-12">
@@ -93,7 +93,7 @@ export function CategoriesShowcase() {
           {cardsToRender.map((category, index) => (
             <ScrollReveal key={category.id} delay={index * 0.05} direction="up">
               <Link href={category.routeName}>
-                <div className="flex flex-col h-full rounded-2xl border-4 border-black shadow-md hover:shadow-lg transition-all duration-200 bg-white overflow-hidden cursor-pointer group">
+                <div className="menu-card flex flex-col h-full overflow-hidden cursor-pointer group">
                   <div className="flex gap-4 p-6">
                     <div className="flex-1 flex flex-col justify-center">
                       <h3 className="font-bold text-lg text-black mb-1">{category.name.toUpperCase()}</h3>

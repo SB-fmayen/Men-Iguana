@@ -1,9 +1,9 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { AGENCIES, AGENCY_COOKIE_KEY, AGENCY_STORAGE_KEY, DEFAULT_AGENCY_ID, isAgencyId, type AgencyId } from '@/lib/agencies';
+import { AGENCIES, AGENCY_LIST, AGENCY_COOKIE_KEY, AGENCY_STORAGE_KEY, ADMIN_AGENCY_COOKIE_KEY, ADMIN_AGENCY_HEADER, DEFAULT_AGENCY_ID, getAgency, isAgencyId, type AgencyId } from '@/lib/agencies';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -57,7 +57,7 @@ export function AgencyProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     agencyId,
-    agency: agencyId === AGENCIES.amatitlan.id ? AGENCIES.amatitlan : AGENCIES.sanVicente,
+    agency: getAgency(agencyId),
     setAgencyId,
     isAgencyReady,
   }), [agencyId, setAgencyId, isAgencyReady]);
@@ -74,17 +74,43 @@ export function AgencyProvider({ children }: { children: ReactNode }) {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 pt-2">
-            <Button onClick={() => chooseAgency(AGENCIES.amatitlan.id)} className="h-12 bg-orange-600 text-base font-bold hover:bg-orange-700">
-              Amatitlán
-            </Button>
-            <Button onClick={() => chooseAgency(AGENCIES.sanVicente.id)} variant="outline" className="h-12 border-2 border-black text-base font-bold">
-              San Vicente Pacaya
-            </Button>
+            {AGENCY_LIST.map((branch, index) => (
+              <Button key={branch.id} onClick={() => chooseAgency(branch.id)} variant={index === 0 ? 'default' : 'outline'} className={index === 0 ? 'h-12 bg-orange-600 text-base font-bold hover:bg-orange-700' : 'h-12 border-2 border-black text-base font-bold'}>
+                {branch.name}
+              </Button>
+            ))}
           </div>
         </DialogContent>
       </Dialog>
     </AgencyContext.Provider>
   );
+}
+
+export function AdminAgencyProvider({ children, initialAgencyId, allowedAgencyIds }: {
+  children: ReactNode;
+  initialAgencyId: AgencyId;
+  allowedAgencyIds: AgencyId[];
+}) {
+  const [selectedAgencyId, setSelectedAgencyId] = useState(initialAgencyId);
+  const agencyId = allowedAgencyIds.includes(selectedAgencyId) ? selectedAgencyId : initialAgencyId;
+  const setAgencyId = useCallback((nextAgencyId: AgencyId) => {
+    if (!allowedAgencyIds.includes(nextAgencyId)) return;
+    document.cookie = `${ADMIN_AGENCY_COOKIE_KEY}=${nextAgencyId}; Path=/; SameSite=Lax`;
+    setSelectedAgencyId(nextAgencyId);
+  }, [allowedAgencyIds]);
+
+  const value = useMemo(() => ({ agencyId, agency: getAgency(agencyId), setAgencyId, isAgencyReady: true }), [agencyId, setAgencyId]);
+
+  return <AgencyContext.Provider value={value}><Fragment key={agencyId}>{children}</Fragment></AgencyContext.Provider>;
+}
+
+export function useAdminFetch() {
+  const { agencyId } = useAgency();
+  return useCallback((input: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    headers.set(ADMIN_AGENCY_HEADER, agencyId);
+    return fetch(input, { ...init, headers });
+  }, [agencyId]);
 }
 
 export function useAgency() {

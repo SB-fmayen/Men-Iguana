@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 import { runScheduledPaperBinCleanupIfDue } from '@/lib/paper-bin';
 
 export async function GET() {
@@ -10,9 +10,7 @@ export async function GET() {
     }
 
     const { agencyId, deletedMenuItems } = await getAdminAgencyCollections();
-    const scheduledExecution = agencyId === 'amatitlan'
-      ? await runScheduledPaperBinCleanupIfDue(session.uid)
-      : null;
+    const scheduledExecution = await runScheduledPaperBinCleanupIfDue(agencyId, session.uid);
 
     const snapshot = await deletedMenuItems
       .orderBy('deletedAt', 'desc')
@@ -39,6 +37,8 @@ export async function GET() {
       scheduledExecution,
     });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error getting paper bin items:', error);
     return NextResponse.json({ error: 'Error al cargar la papelería' }, { status: 500 });
   }

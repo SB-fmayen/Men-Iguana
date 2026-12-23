@@ -82,7 +82,7 @@ export function ParentSubcategoriesPage({ parentSlug }: { parentSlug: ParentMenu
             {subcategoryCards.map((card, index) => (
               <ScrollReveal key={card.id} delay={index * 0.05} direction="up">
                 <Link href={`/menu/${encodeURIComponent(card.routeName)}?parent=${parentSlug}`}>
-                  <div className="flex flex-col h-full rounded-2xl border-4 border-black shadow-md hover:shadow-lg transition-all duration-200 bg-white overflow-hidden cursor-pointer group">
+                  <div className="menu-card flex flex-col h-full overflow-hidden cursor-pointer group">
                     <div className="flex gap-4 p-6">
                       <div className="flex-1 flex flex-col justify-center">
                         <h3 className="font-bold text-lg text-black mb-1">{card.label.toUpperCase()}</h3>

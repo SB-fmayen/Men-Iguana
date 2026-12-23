@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 
 export async function GET() {
   try {
@@ -21,6 +21,8 @@ export async function GET() {
 
     return NextResponse.json({ ok: true, titles });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error loading parent menu titles:', error);
     return NextResponse.json({ error: 'Error al cargar títulos' }, { status: 500 });
   }

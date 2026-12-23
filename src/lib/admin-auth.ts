@@ -1,14 +1,18 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { NextResponse } from 'next/server';
 import { DecodedIdToken } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { ADMIN_SESSION_COOKIE, ADMIN_SESSION_MAX_AGE, SUPER_ADMIN_EMAIL } from '@/lib/admin-constants';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
+import { ADMIN_AGENCY_COOKIE_KEY, ADMIN_AGENCY_HEADER, DEFAULT_AGENCY_ID, isAgencyId, type AgencyId } from '@/lib/agencies';
+import { getAllowedAgencyIds, getAssignedAgencyIds, isAdminAgencyAllowed, normalizeAdminEmail, resolveAdminAgency, updateAgencyAssignment, type AgencyAdminAssignment } from '@/lib/admin-agency-access';
 
 interface AdminConfig {
   ownerUid: string;
   ownerEmail: string;
   additionalAdminUids?: string[];
   additionalAdminEmails?: string[];
+  agencyAdmins?: AgencyAdminAssignment[];
   createdAt?: FirebaseFirestore.FieldValue;
   updatedAt?: FirebaseFirestore.FieldValue;
 }
@@ -48,31 +52,49 @@ export async function getAdminConfig() {
   return snapshot.data() as AdminConfig;
 }
 
-export async function isSuperAdminUid(uid: string) {
-  const config = await getAdminConfig();
-  return !!config && config.ownerUid === uid && config.ownerEmail?.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+function isSuperAdmin(config: AdminConfig, uid: string) {
+  return config.ownerUid === uid && normalizeAdminEmail(config.ownerEmail ?? '') === SUPER_ADMIN_EMAIL;
 }
 
-export async function getAdminAgencyId(): Promise<'amatitlan' | 'san-vicente-pacaya'> {
+export async function getAdminAccess() {
   const session = await getCurrentAdminSession();
-  if (!session) throw new Error('No autorizado');
+  if (!session) return null;
 
   const config = await getAdminConfig();
-  if (!config || config.ownerEmail?.trim().toLowerCase() !== SUPER_ADMIN_EMAIL) {
-    throw new Error('No autorizado');
-  }
+  if (!config) return null;
 
+  const superAdmin = isSuperAdmin(config, session.uid);
+  const allowedAgencyIds = getAllowedAgencyIds(superAdmin, config.agencyAdmins, session.email ?? '');
   const cookieStore = await cookies();
-  const requestedAgency = cookieStore.get('menu_iguana_agency')?.value;
-  const isSuperAdmin = config.ownerUid === session.uid;
+  const agencyId = resolveAdminAgency(allowedAgencyIds, cookieStore.get(ADMIN_AGENCY_COOKIE_KEY)?.value);
+  return { session, isSuperAdmin: superAdmin, allowedAgencyIds, agencyId };
+}
 
-  if (isSuperAdmin && requestedAgency === 'san-vicente-pacaya') return 'san-vicente-pacaya';
-  return 'amatitlan';
+class AdminAgencyAccessError extends Error {}
+
+export function getAdminAgencyErrorResponse(error: unknown) {
+  return error instanceof AdminAgencyAccessError
+    ? NextResponse.json({ error: error.message }, { status: 403 })
+    : null;
+}
+
+export async function getAdminAgencyId(): Promise<AgencyId> {
+  const access = await getAdminAccess();
+  if (!access?.agencyId) throw new AdminAgencyAccessError('No tienes acceso a ninguna agencia.');
+
+  const requestedAgency = (await headers()).get(ADMIN_AGENCY_HEADER);
+  if (requestedAgency !== null) {
+    if (!isAdminAgencyAllowed(access.allowedAgencyIds, requestedAgency)) {
+      throw new AdminAgencyAccessError('No autorizado para esta agencia.');
+    }
+    return requestedAgency;
+  }
+  return access.agencyId;
 }
 
 export async function getAdminAgencyCollections() {
   const agencyId = await getAdminAgencyId();
-  const root = agencyId === 'amatitlan' ? '' : `agencies/${agencyId}/`;
+  const root = agencyId === DEFAULT_AGENCY_ID ? '' : `agencies/${agencyId}/`;
   return {
     agencyId,
     categories: adminDb.collection(`${root}categories`),
@@ -98,6 +120,7 @@ export async function ensureSingleAdmin(uid: string, email: string) {
         ownerEmail: SUPER_ADMIN_EMAIL,
         additionalAdminUids: [],
         additionalAdminEmails: [],
+        agencyAdmins: [],
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
@@ -135,163 +158,101 @@ export async function ensureSingleAdmin(uid: string, email: string) {
       return;
     }
 
-    allowed = data.ownerUid === uid || additionalUids.includes(uid);
-
-    if (allowed) {
-      if (data.ownerUid === uid) {
-        transaction.update(docRef, {
-          ownerEmail: normalizedEmail,
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-      } else {
-        const updatedAdditionalEmails = Array.from(new Set([...additionalEmails, normalizedEmail]));
-        transaction.update(docRef, {
-          additionalAdminEmails: updatedAdditionalEmails,
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-      }
-    }
+    allowed = additionalUids.includes(uid) || getAssignedAgencyIds(data.agencyAdmins, normalizedEmail).length > 0;
   });
 
   if (!allowed) {
     return { allowed: false, created: false };
   }
 
-  const user = await adminAuth.getUser(uid);
-  const currentClaims = user.customClaims ?? {};
-
-  if (currentClaims.admin !== true) {
-    await setAdminClaim(uid, true);
-  }
-
+  // Agency administrators use the authenticated API; only the owner needs the legacy global claim.
+  await setAdminClaim(uid, normalizedEmail === SUPER_ADMIN_EMAIL);
   return { allowed: true, created };
 }
 
-export async function getAllAdmins() {
+export async function getAllAdmins(agencyId: AgencyId) {
   const config = await getAdminConfig();
-  if (!config) {
-    return null;
+  if (!config) return null;
+
+  const assignments = config.agencyAdmins ?? [];
+  const legacyUids = config.additionalAdminUids ?? [];
+  const legacyEmails: string[] = [];
+  // Resolve legacy records by UID because the old parallel arrays could become misaligned.
+  for (let index = 0; index < legacyUids.length; index += 100) {
+    const result = await adminAuth.getUsers(legacyUids.slice(index, index + 100).map((uid) => ({ uid })));
+    legacyEmails.push(...result.users.flatMap((user) => user.email ? [normalizeAdminEmail(user.email)] : []));
   }
 
   return {
-    owner: {
-      uid: config.ownerUid,
-      email: config.ownerEmail,
-    },
-    additional: (config.additionalAdminUids ?? []).map((uid, index) => ({
-      uid,
-      email: config.additionalAdminEmails?.[index] ?? '',
-    })),
+    owner: { uid: config.ownerUid, email: config.ownerEmail },
+    additional: assignments
+      .filter((assignment) => assignment.agencyIds.includes(agencyId))
+      .map((assignment) => ({ email: assignment.email })),
+    unassigned: [...new Set(legacyEmails)]
+      .filter((email) => email !== SUPER_ADMIN_EMAIL && getAssignedAgencyIds(assignments, email).length === 0)
+      .map((email) => ({ email })),
   };
 }
 
-export async function addAdditionalAdmin(currentUid: string, newAdminEmail: string) {
-  const normalizedEmail = newAdminEmail.trim().toLowerCase();
-
-  if (!normalizedEmail) {
-    throw new Error('Debes enviar un correo válido.');
-  }
-
-  const newAdmin = await adminAuth.getUserByEmail(normalizedEmail);
-  const newAdminResolvedEmail = newAdmin.email ?? normalizedEmail;
+export async function addAdditionalAdmin(currentUid: string, newAdminEmail: string, agencyId: AgencyId) {
+  const email = normalizeAdminEmail(newAdminEmail);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Debes enviar un correo válido.');
+  if (email === SUPER_ADMIN_EMAIL) throw new Error('El administrador principal ya tiene acceso a todas las agencias.');
+  if (!isAgencyId(agencyId)) throw new Error('Agencia inválida.');
 
   const docRef = adminDb.collection('system').doc('admin');
-  let wasAdded = false;
-
-  await adminDb.runTransaction(async (transaction) => {
+  return adminDb.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(docRef);
-
-    if (!snapshot.exists) {
-      throw new Error('No existe administrador configurado.');
+    const data = snapshot.data() as AdminConfig | undefined;
+    if (!data || !isSuperAdmin(data, currentUid)) {
+      throw new Error('Solo el administrador principal puede agregar administradores.');
     }
 
-    const data = snapshot.data() as AdminConfig;
-
-    if (data.ownerUid !== currentUid) {
-      throw new Error('Solo el administrador principal puede agregar otros administradores.');
+    const alreadyAssigned = getAssignedAgencyIds(data.agencyAdmins, email).includes(agencyId);
+    if (!alreadyAssigned) {
+      transaction.update(docRef, {
+        agencyAdmins: updateAgencyAssignment(data.agencyAdmins, email, agencyId, true),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     }
-
-    if (data.ownerUid === newAdmin.uid) {
-      wasAdded = false;
-      return;
-    }
-
-    const additionalUids = data.additionalAdminUids ?? [];
-    const additionalEmails = data.additionalAdminEmails ?? [];
-
-    if (additionalUids.includes(newAdmin.uid)) {
-      wasAdded = false;
-      return;
-    }
-
-    transaction.update(docRef, {
-      additionalAdminUids: [...additionalUids, newAdmin.uid],
-      additionalAdminEmails: [...additionalEmails, newAdminResolvedEmail],
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    wasAdded = true;
+    return { added: !alreadyAssigned, email, agencyId };
   });
-
-  await setAdminClaim(newAdmin.uid, true);
-
-  return {
-    added: wasAdded,
-    email: newAdminResolvedEmail,
-    uid: newAdmin.uid,
-  };
 }
 
-export async function removeAdditionalAdmin(currentUid: string, targetUid: string) {
-  if (!targetUid.trim()) {
-    throw new Error('Debes enviar un administrador válido.');
-  }
+export async function removeAdditionalAdmin(currentUid: string, targetEmail: string, agencyId: AgencyId) {
+  const email = normalizeAdminEmail(targetEmail);
+  if (!email || !isAgencyId(agencyId)) throw new Error('Administrador o agencia inválidos.');
 
+  // Remove the corresponding legacy UID after its final agency is revoked, if one exists.
+  const legacyUser = await adminAuth.getUserByEmail(email).catch((error) => {
+    if (error.code === 'auth/user-not-found') return null;
+    throw error;
+  });
   const docRef = adminDb.collection('system').doc('admin');
-  let wasRemoved = false;
-
-  await adminDb.runTransaction(async (transaction) => {
+  return adminDb.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(docRef);
-
-    if (!snapshot.exists) {
-      throw new Error('No existe administrador configurado.');
-    }
-
-    const data = snapshot.data() as AdminConfig;
-
-    if (data.ownerUid !== currentUid) {
+    const data = snapshot.data() as AdminConfig | undefined;
+    if (!data || !isSuperAdmin(data, currentUid)) {
       throw new Error('Solo el administrador principal puede eliminar administradores.');
     }
+    if (email === SUPER_ADMIN_EMAIL) throw new Error('No puedes eliminar al administrador principal.');
 
-    if (data.ownerUid === targetUid) {
-      throw new Error('No puedes eliminar al administrador principal desde aquí.');
+    if (!getAssignedAgencyIds(data.agencyAdmins, email).includes(agencyId)) {
+      return { removed: false, email, agencyId };
     }
 
-    const additionalUids = data.additionalAdminUids ?? [];
-    const additionalEmails = data.additionalAdminEmails ?? [];
-    const targetIndex = additionalUids.findIndex((uid) => uid === targetUid);
-
-    if (targetIndex === -1) {
-      wasRemoved = false;
-      return;
-    }
-
-    const nextAdditionalUids = additionalUids.filter((uid) => uid !== targetUid);
-    const nextAdditionalEmails = additionalEmails.filter((_, index) => index !== targetIndex);
-
+    const agencyAdmins = updateAgencyAssignment(data.agencyAdmins, email, agencyId, false);
+    const legacyUids = data.additionalAdminUids ?? [];
+    const legacyEmails = data.additionalAdminEmails ?? [];
+    const removeLegacy = getAssignedAgencyIds(agencyAdmins, email).length === 0;
     transaction.update(docRef, {
-      additionalAdminUids: nextAdditionalUids,
-      additionalAdminEmails: nextAdditionalEmails,
+      agencyAdmins,
+      additionalAdminUids: removeLegacy ? legacyUids.filter((uid) => uid !== legacyUser?.uid) : legacyUids,
+      additionalAdminEmails: removeLegacy ? legacyEmails.filter((entry) => normalizeAdminEmail(entry) !== email) : legacyEmails,
       updatedAt: FieldValue.serverTimestamp(),
     });
-
-    wasRemoved = true;
+    return { removed: true, email, agencyId };
   });
-
-  if (wasRemoved) {
-    await setAdminClaim(targetUid, false);
-  }
-
-  return { removed: wasRemoved, uid: targetUid };
 }
 
 export async function transferAdminOwnership(currentOwnerUid: string, newOwnerEmail: string) {
@@ -392,7 +353,10 @@ export async function getCurrentAdminSession(): Promise<DecodedIdToken | null> {
     }
 
     const additionalUids = config.additionalAdminUids ?? [];
-    const isAllowed = config.ownerUid === decoded.uid || additionalUids.includes(decoded.uid);
+    const isAllowed = decoded.email_verified === true && (
+      isSuperAdmin(config, decoded.uid) || additionalUids.includes(decoded.uid) ||
+      getAssignedAgencyIds(config.agencyAdmins, decoded.email ?? '').length > 0
+    );
 
     if (!isAllowed) {
       return null;

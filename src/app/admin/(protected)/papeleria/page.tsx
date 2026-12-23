@@ -1,5 +1,7 @@
 'use client';
 
+import { useAdminFetch } from '@/components/agency/agency-context';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, RotateCcw, Trash2 } from 'lucide-react';
@@ -32,6 +34,7 @@ interface PaperBinSchedule {
 const formatPrice = (price: number) => `Q ${price.toFixed(2)}`;
 
 export default function AdminPapeleriaPage() {
+  const adminFetch = useAdminFetch();
   const [items, setItems] = useState<DeletedMenuItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -46,7 +49,7 @@ export default function AdminPapeleriaPage() {
   const loadItems = useCallback(async () => {
     setIsLoading(true);
     try {
-      const response = await fetch('/api/admin/papeleria/menu-items', { cache: 'no-store' });
+      const response = await adminFetch('/api/admin/papeleria/menu-items', { cache: 'no-store' });
       const payload = (await response.json()) as {
         error?: string;
         items?: DeletedMenuItem[];
@@ -79,7 +82,7 @@ export default function AdminPapeleriaPage() {
 
   const loadSchedule = useCallback(async () => {
     try {
-      const response = await fetch('/api/admin/papeleria/schedule', { cache: 'no-store' });
+      const response = await adminFetch('/api/admin/papeleria/schedule', { cache: 'no-store' });
       const payload = (await response.json()) as { error?: string; schedule?: PaperBinSchedule };
 
       if (!response.ok) {
@@ -106,7 +109,7 @@ export default function AdminPapeleriaPage() {
   const handleRestore = async (id: string) => {
     setRestoringId(id);
     try {
-      const response = await fetch(`/api/admin/papeleria/menu-items/${id}/restore`, {
+      const response = await adminFetch(`/api/admin/papeleria/menu-items/${id}/restore`, {
         method: 'POST',
       });
 
@@ -132,7 +135,7 @@ export default function AdminPapeleriaPage() {
 
     setIsEmptying(true);
     try {
-      const response = await fetch('/api/admin/papeleria/empty', {
+      const response = await adminFetch('/api/admin/papeleria/empty', {
         method: 'POST',
       });
 
@@ -163,7 +166,7 @@ export default function AdminPapeleriaPage() {
 
     setIsSavingSchedule(true);
     try {
-      const response = await fetch('/api/admin/papeleria/schedule', {
+      const response = await adminFetch('/api/admin/papeleria/schedule', {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

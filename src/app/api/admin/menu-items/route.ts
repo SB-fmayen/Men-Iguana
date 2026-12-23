@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request: NextRequest) {
@@ -58,6 +58,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, id: docRef.id });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error creating menu item:', error);
     return NextResponse.json({ error: 'Error al crear el producto' }, { status: 500 });
   }

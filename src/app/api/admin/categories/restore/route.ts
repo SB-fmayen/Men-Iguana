@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
+import { DEFAULT_AGENCY_ID, getAgencyMenuData, getSeedCategoryId } from '@/lib/agencies';
 import { FieldValue } from 'firebase-admin/firestore';
 
 const CATEGORIES = [
@@ -38,8 +38,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
 
-    // Get existing categories
-    const snapshot = await adminDb.collection('categories').get();
+    const { agencyId, categories } = await getAdminAgencyCollections();
+    const categoryNames = agencyId === DEFAULT_AGENCY_ID ? CATEGORIES : getAgencyMenuData(agencyId).map((category) => category.name);
+    const snapshot = await categories.get();
     const existingNames = new Set(snapshot.docs.map((doc) => doc.data().name));
 
     // Add missing categories
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    for (const categoryName of CATEGORIES) {
+    for (const categoryName of categoryNames) {
       if (!existingNames.has(categoryName)) {
         const [parentCandidate, subcategoryCandidate] = categoryName.split(' - ');
         const isSubmenuCategory = parentCandidate === 'Don Calzone' || parentCandidate === 'Enrollado';
@@ -68,11 +69,13 @@ export async function POST(request: NextRequest) {
 
         maxOrder++;
 
-        await adminDb.collection('categories').add({
+        const seedCategory = getAgencyMenuData(agencyId).find((category) => category.name === categoryName);
+        const categoryRef = agencyId === DEFAULT_AGENCY_ID ? categories.doc() : categories.doc(getSeedCategoryId(categoryName));
+        await categoryRef.set({
           name: categoryName,
           slug: slug,
-          parentCategory: isSubmenuCategory ? parentCandidate : null,
-          subcategory: isSubmenuCategory ? subcategoryCandidate : null,
+          parentCategory: seedCategory?.parentCategory ?? (isSubmenuCategory ? parentCandidate : null),
+          subcategory: seedCategory?.subcategory ?? (isSubmenuCategory ? subcategoryCandidate : null),
           order: maxOrder,
           isActive: true,
           createdAt: FieldValue.serverTimestamp(),
@@ -89,6 +92,8 @@ export async function POST(request: NextRequest) {
       count: created.length,
     });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error restoring categories:', error);
     return NextResponse.json(
       { error: 'Error al restaurar categorías' },

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { getCurrentAdminSession } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 import { adminDb } from '@/lib/firebase-admin';
-import { menuData } from '@/lib/menu-data';
+import { DEFAULT_AGENCY_ID, getAgencyMenuData, getSeedCategoryId, getSeedMenuItemId } from '@/lib/agencies';
 import { slugifyCategoryName } from '@/lib/menu-firestore';
 
 export async function POST() {
@@ -13,19 +13,23 @@ export async function POST() {
       return NextResponse.json({ error: 'No autorizado.' }, { status: 401 });
     }
 
+    const { agencyId, categories, menuItems } = await getAdminAgencyCollections();
+    const menuData = getAgencyMenuData(agencyId);
+
     const batch = adminDb.batch();
     let categoriesCount = 0;
     let itemsCount = 0;
 
     menuData.forEach((category, categoryIndex) => {
-      const categoryId = slugifyCategoryName(category.name);
-      const categoryRef = adminDb.collection('categories').doc(categoryId);
+      const categorySlug = slugifyCategoryName(category.name);
+      const categoryId = agencyId === DEFAULT_AGENCY_ID ? categorySlug : getSeedCategoryId(category.name);
+      const categoryRef = categories.doc(categoryId);
 
       batch.set(
         categoryRef,
         {
           name: category.name,
-          slug: categoryId,
+          slug: categorySlug,
           parentCategory: category.parentCategory ?? null,
           subcategory: category.subcategory ?? null,
           order: categoryIndex,
@@ -39,8 +43,10 @@ export async function POST() {
       categoriesCount += 1;
 
       category.items.forEach((item, itemIndex) => {
-        const itemId = `${categoryId}--${slugifyCategoryName(item.name)}--${itemIndex}`;
-        const itemRef = adminDb.collection('menu_items').doc(itemId);
+        const itemId = agencyId === DEFAULT_AGENCY_ID
+          ? `${categoryId}--${slugifyCategoryName(item.name)}--${itemIndex}`
+          : getSeedMenuItemId(category.name, item.name);
+        const itemRef = menuItems.doc(itemId);
 
         batch.set(
           itemRef,
@@ -51,7 +57,7 @@ export async function POST() {
             options: item.options ?? [],
             categoryId,
             categoryName: category.name,
-            categorySlug: categoryId,
+            categorySlug,
             order: itemIndex,
             isActive: true,
             updatedAt: FieldValue.serverTimestamp(),
@@ -68,6 +74,8 @@ export async function POST() {
 
     return NextResponse.json({ ok: true, categoriesCount, itemsCount });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     const message = error instanceof Error ? error.message : 'No se pudo importar el menú base.';
     return NextResponse.json({ error: message }, { status: 400 });
   }

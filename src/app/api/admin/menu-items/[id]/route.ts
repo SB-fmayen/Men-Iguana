@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function PATCH(
@@ -52,6 +52,8 @@ export async function PATCH(
 
     return NextResponse.json({ ok: true, id });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error updating menu item:', error);
     return NextResponse.json({ error: 'Error al actualizar el producto' }, { status: 500 });
   }
@@ -96,6 +98,8 @@ export async function DELETE(
 
     return NextResponse.json({ ok: true, id });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error deleting menu item:', error);
     return NextResponse.json({ error: 'Error al eliminar el producto' }, { status: 500 });
   }

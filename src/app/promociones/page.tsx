@@ -23,7 +23,7 @@ export default function PromotionsPage() {
     <PageTransition>
       <div className="min-h-dvh flex flex-col bg-black">
         <MenuHeader />
-        <div className="flex-1 bg-background">
+        <div className="flex-1 menu-surface">
           <main className="container mx-auto px-4 py-12">
             {/* Back Button */}
             <Link href="/" className="inline-flex items-center gap-2 text-orange-600 hover:text-orange-700 font-bold mb-8">

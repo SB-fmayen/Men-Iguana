@@ -1,5 +1,7 @@
 'use client';
 
+import { useAdminFetch } from '@/components/agency/agency-context';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -21,6 +23,7 @@ import {
 } from '@/lib/subcategory-routing';
 
 export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: ParentMenuSlug }) {
+  const adminFetch = useAdminFetch();
   const router = useRouter();
   const firestore = useFirestore();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -66,7 +69,7 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
 
     const loadParentTitles = async () => {
       try {
-        const response = await fetch('/api/admin/parent-menu-titles', { cache: 'no-store' });
+        const response = await adminFetch('/api/admin/parent-menu-titles', { cache: 'no-store' });
         const payload = (await response.json()) as { titles?: Record<string, string> };
 
         if (!response.ok || !mounted) return;
@@ -83,7 +86,7 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
 
   const handleToggleActive = async (category: FirestoreMenuCategory) => {
     try {
-      const response = await fetch(`/api/admin/categories/${category.id}`, {
+      const response = await adminFetch(`/api/admin/categories/${category.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !category.isActive }),
@@ -112,7 +115,7 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
     const parentCategoryTitle = PARENT_MENU_CONFIG[parentSlug].title;
 
     try {
-      const response = await fetch(`/api/admin/categories/${editingCategory.id}`, {
+      const response = await adminFetch(`/api/admin/categories/${editingCategory.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: trimmedName, subcategory: newSubcategory, parentCategory: parentCategoryTitle }),
@@ -139,7 +142,7 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
 
     setIsDeleting(true);
     try {
-      const response = await fetch(`/api/admin/categories/${deletingCategory.id}`, {
+      const response = await adminFetch(`/api/admin/categories/${deletingCategory.id}`, {
         method: 'DELETE',
       });
 
@@ -169,7 +172,7 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
 
     setIsCreating(true);
     try {
-      const response = await fetch('/api/admin/categories', {
+      const response = await adminFetch('/api/admin/categories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -200,7 +203,7 @@ export function AdminParentSubcategoriesPage({ parentSlug }: { parentSlug: Paren
 
     setIsSavingParentTitle(true);
     try {
-      const response = await fetch(`/api/admin/parent-menu-titles/${parentSlug}`, {
+      const response = await adminFetch(`/api/admin/parent-menu-titles/${parentSlug}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: parentTitleDraft.trim() }),

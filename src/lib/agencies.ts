@@ -9,17 +9,24 @@ export type AgencyId = (typeof AGENCIES)[keyof typeof AGENCIES]['id'];
 export const DEFAULT_AGENCY_ID: AgencyId = AGENCIES.amatitlan.id;
 export const AGENCY_STORAGE_KEY = 'menu-iguana-agency';
 export const AGENCY_COOKIE_KEY = 'menu_iguana_agency';
+export const ADMIN_AGENCY_COOKIE_KEY = 'menu_iguana_admin_agency';
+export const ADMIN_AGENCY_HEADER = 'x-menu-iguana-agency';
+export const AGENCY_LIST = Object.values(AGENCIES);
 
 export function isAgencyId(value: unknown): value is AgencyId {
-  return value === AGENCIES.amatitlan.id || value === AGENCIES.sanVicente.id;
+  return AGENCY_LIST.some((agency) => agency.id === value);
 }
 
 export function getAgency(agencyId: AgencyId) {
-  return agencyId === AGENCIES.amatitlan.id ? AGENCIES.amatitlan : AGENCIES.sanVicente;
+  return AGENCY_LIST.find((agency) => agency.id === agencyId)!;
 }
 
 export function getAgencyMenuData(agencyId: AgencyId) {
-  return agencyId === AGENCIES.sanVicente.id ? sanVicenteMenu : menuData;
+  const menus: Partial<Record<AgencyId, typeof menuData>> = {
+    [AGENCIES.amatitlan.id]: menuData,
+    [AGENCIES.sanVicente.id]: sanVicenteMenu,
+  };
+  return menus[agencyId] ?? [];
 }
 
 function stableSlug(value: string) {

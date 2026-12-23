@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentAdminSession, getAdminAgencyCollections } from '@/lib/admin-auth';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
 
 export async function POST() {
   try {
@@ -22,6 +22,8 @@ export async function POST() {
 
     return NextResponse.json({ ok: true, deletedCount });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error emptying paper bin:', error);
     return NextResponse.json({ error: 'Error al vaciar la papelería' }, { status: 500 });
   }

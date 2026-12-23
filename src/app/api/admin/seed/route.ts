@@ -1,6 +1,5 @@
-import { getCurrentAdminSession } from '@/lib/admin-auth';
-import { adminDb } from '@/lib/firebase-admin';
-import { menuData } from '@/lib/menu-data';
+import { getCurrentAdminSession, getAdminAgencyCollections, getAdminAgencyErrorResponse } from '@/lib/admin-auth';
+import { DEFAULT_AGENCY_ID, getAgencyMenuData, getSeedCategoryId, getSeedMenuItemId } from '@/lib/agencies';
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextResponse } from 'next/server';
 
@@ -11,6 +10,9 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     }
+
+    const { agencyId, categories, menuItems } = await getAdminAgencyCollections();
+    const menuData = getAgencyMenuData(agencyId);
 
     // Helper to generate slug from name
     const generateSlug = (name: string) => {
@@ -24,7 +26,7 @@ export async function POST(request: Request) {
     };
 
     // Check if database is empty
-    const categoriesSnapshot = await adminDb.collection('categories').get();
+    const categoriesSnapshot = await categories.get();
 
     // Only allow loading if categories collection is empty
     if (categoriesSnapshot.size > 0) {
@@ -47,7 +49,8 @@ export async function POST(request: Request) {
       const slug = generateSlug(category.name);
 
       // Create category document
-      const categoryRef = await adminDb.collection('categories').add({
+      const categoryRef = agencyId === DEFAULT_AGENCY_ID ? categories.doc() : categories.doc(getSeedCategoryId(category.name));
+      await categoryRef.set({
         name: category.name,
         slug: slug,
         parentCategory: category.parentCategory ?? null,
@@ -82,7 +85,8 @@ export async function POST(request: Request) {
             menuItem.options = item.options;
           }
 
-          await adminDb.collection('menu_items').add(menuItem);
+          const itemRef = agencyId === DEFAULT_AGENCY_ID ? menuItems.doc() : menuItems.doc(getSeedMenuItemId(category.name, item.name));
+          await itemRef.set(menuItem);
           itemsCreated++;
         }
       }
@@ -95,6 +99,8 @@ export async function POST(request: Request) {
       message: `✅ Carga inicial completada: ${categoriesCreated} categorías y ${itemsCreated} items cargados exitosamente.`,
     });
   } catch (error) {
+    const accessError = getAdminAgencyErrorResponse(error);
+    if (accessError) return accessError;
     console.error('Error en seed:', error);
     return NextResponse.json(
       {
